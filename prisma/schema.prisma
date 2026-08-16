@@ -1,0 +1,200 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum GoalStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+}
+
+enum GoalPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum ActionStatus {
+  UPCOMING
+  IN_PROGRESS
+  COMPLETED
+  MISSED
+  SKIPPED
+}
+
+enum ProgressStatus {
+  ON_TRACK
+  NEEDS_ATTENTION
+  BEHIND
+  AHEAD
+  COMPLETED
+}
+
+model User {
+  id                  String  @id @default(cuid())
+  name                String
+  email               String  @unique
+  passwordHash        String
+  profileImage        String?
+  mainObjective       String?
+  preferredTime       String?
+  preferredFrequency  String?
+  preferredProgress   String?
+  personalConstraints String?
+
+  goals                Goal[]
+  routines             Routine[]
+  reflections          WeeklyReflection[]
+  notificationSettings NotificationSettings?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Goal {
+  id             String         @id @default(cuid())
+  userId         String
+  title          String
+  description    String?
+  category       String
+  priority       GoalPriority   @default(MEDIUM)
+  startDate      DateTime
+  targetDate     DateTime
+  frequency      String?
+  preferredDays  String[]
+  preferredTime  String?
+  status         GoalStatus     @default(ACTIVE)
+  progress       Float          @default(0)
+  progressStatus ProgressStatus @default(ON_TRACK)
+
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  milestones      Milestone[]
+  actions         Action[]
+  routines        Routine[]
+  progressHistory ProgressHistory[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([status])
+}
+
+model Milestone {
+  id          String    @id @default(cuid())
+  goalId      String
+  title       String
+  description String?
+  dueDate     DateTime?
+  completed   Boolean   @default(false)
+  completedAt DateTime?
+
+  goal    Goal     @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  actions Action[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([goalId])
+}
+
+model Action {
+  id               String       @id @default(cuid())
+  goalId           String
+  milestoneId      String?
+  title            String
+  description      String?
+  dueDate          DateTime?
+  preferredTime    String?
+  estimatedMinutes Int?
+  frequency        String?
+  priority         GoalPriority @default(MEDIUM)
+  status           ActionStatus @default(UPCOMING)
+  completedAt      DateTime?
+
+  goal      Goal       @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  milestone Milestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([goalId])
+  @@index([milestoneId])
+  @@index([dueDate])
+  @@index([status])
+}
+
+model Routine {
+  id              String   @id @default(cuid())
+  userId          String
+  goalId          String?
+  days            String[]
+  preferredTime   String
+  durationMinutes Int
+  frequency       String
+  reminderEnabled Boolean  @default(true)
+
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goal Goal? @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([goalId])
+}
+
+model ProgressHistory {
+  id       String         @id @default(cuid())
+  goalId   String
+  progress Float
+  status   ProgressStatus
+  date     DateTime       @default(now())
+  note     String?
+
+  goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@index([goalId])
+  @@index([date])
+}
+
+model WeeklyReflection {
+  id               String   @id @default(cuid())
+  userId           String
+  weekStart        DateTime
+  goalsWorkedOn    Int      @default(0)
+  actionsCompleted Int      @default(0)
+  actionsMissed    Int      @default(0)
+  overallProgress  Float    @default(0)
+  strongestArea    String?
+  attentionArea    String?
+  wentWell         String?
+  difficulties     String?
+  nextWeekFocus    String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, weekStart])
+  @@index([userId])
+}
+
+model NotificationSettings {
+  id               String  @id @default(cuid())
+  userId           String  @unique
+  actionReminders  Boolean @default(true)
+  milestoneAlerts  Boolean @default(true)
+  progressSummary  Boolean @default(true)
+  weeklyReflection Boolean @default(true)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
